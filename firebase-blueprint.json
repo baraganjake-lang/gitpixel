@@ -1,0 +1,449 @@
+{
+  "entities": {
+    "UserPublic": {
+      "title": "UserPublic",
+      "description": "Public developer profile without PII.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "username": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 30,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "avatarUrl": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "bannerUrl": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "bio": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "location": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "website": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "username", "displayName", "createdAt", "updatedAt"]
+    },
+    "UserPrivate": {
+      "title": "UserPrivate",
+      "description": "Private user settings and email isolated from public reads.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "theme": {
+          "type": "string",
+          "enum": ["light", "dark"]
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "theme", "updatedAt"]
+    },
+    "Repository": {
+      "title": "Repository",
+      "description": "Code repository metadata and access boundaries.",
+      "type": "object",
+      "properties": {
+        "repoKey": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUsername": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 30,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerAvatar": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["public", "private"]
+        },
+        "defaultBranch": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "language": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "topics": {
+          "type": "array"
+        },
+        "allowedUids": {
+          "type": "array"
+        },
+        "starsCount": {
+          "type": "number"
+        },
+        "forksCount": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "repoKey",
+        "ownerUid",
+        "ownerUsername",
+        "name",
+        "visibility",
+        "defaultBranch",
+        "allowedUids",
+        "starsCount",
+        "forksCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Collaborator": {
+      "title": "Collaborator",
+      "description": "Repository collaborator role assignment.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "username": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 30,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "avatarUrl": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "role": {
+          "type": "string",
+          "enum": ["read", "write", "admin"]
+        },
+        "repoOwnerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "username", "role", "repoOwnerUid", "createdAt", "updatedAt"]
+    },
+    "RepoFileDoc": {
+      "title": "RepoFileDoc",
+      "description": "Source code file stored under a repository branch.",
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "branchName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "content": {
+          "type": "string",
+          "maxLength": 400000
+        },
+        "language": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "repoVisibility": {
+          "type": "string",
+          "enum": ["public", "private"]
+        },
+        "repoOwnerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "allowedUids": {
+          "type": "array"
+        },
+        "updatedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedByUsername": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 30,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "path",
+        "branchName",
+        "content",
+        "language",
+        "repoVisibility",
+        "repoOwnerUid",
+        "allowedUids",
+        "updatedByUid",
+        "updatedByUsername",
+        "updatedAt"
+      ]
+    },
+    "CommitDoc": {
+      "title": "CommitDoc",
+      "description": "Repository commit snapshot metadata.",
+      "type": "object",
+      "properties": {
+        "branchName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "hash": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 40
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "authorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorUsername": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 30,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "diffSummary": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "repoVisibility": {
+          "type": "string",
+          "enum": ["public", "private"]
+        },
+        "repoOwnerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "allowedUids": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "branchName",
+        "hash",
+        "message",
+        "authorUid",
+        "authorUsername",
+        "repoVisibility",
+        "repoOwnerUid",
+        "allowedUids",
+        "createdAt"
+      ]
+    },
+    "ChatMessageDoc": {
+      "title": "ChatMessageDoc",
+      "description": "Saved collaborative chat message for a repository workspace.",
+      "type": "object",
+      "properties": {
+        "repoId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "branchName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "senderUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderUsername": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 30,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderDisplayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "senderAvatar": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "repoVisibility": {
+          "type": "string",
+          "enum": ["public", "private"]
+        },
+        "repoOwnerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "allowedUids": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "repoId",
+        "branchName",
+        "senderUid",
+        "senderUsername",
+        "senderDisplayName",
+        "text",
+        "repoVisibility",
+        "repoOwnerUid",
+        "allowedUids",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserPublic" },
+      "description": "Public developer profile records."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivate" },
+      "description": "Owner-only private preferences and email."
+    },
+    "/repositories/{repoId}": {
+      "schema": { "$ref": "#/entities/Repository" },
+      "description": "Top-level repositories synced to Firestore."
+    },
+    "/repositories/{repoId}/collaborators/{collabUid}": {
+      "schema": { "$ref": "#/entities/Collaborator" },
+      "description": "Collaborator access roles on a repository."
+    },
+    "/repositories/{repoId}/files/{fileId}": {
+      "schema": { "$ref": "#/entities/RepoFileDoc" },
+      "description": "Persisted code files per branch in Firestore."
+    },
+    "/repositories/{repoId}/commits/{commitId}": {
+      "schema": { "$ref": "#/entities/CommitDoc" },
+      "description": "Persisted commit history metadata."
+    },
+    "/repositories/{repoId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessageDoc" },
+      "description": "Persisted real-time collaborator chat messages per repository."
+    }
+  }
+}

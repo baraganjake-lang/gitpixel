@@ -1,0 +1,8 @@
+{
+  "name": "GitFrame",
+  "description": "A minimalist developer platform combining Git repository hosting, real-time collaborative editing, live web sandboxes, and an integrated AI coding assistant.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

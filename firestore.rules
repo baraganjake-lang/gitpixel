@@ -1,0 +1,362 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'baraganjake@gmail.com';
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidUsername(u) {
+      return u is string && u.size() >= 2 && u.size() <= 30 && u.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidStringArray(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || arr[0] is string);
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function repoExists(repoId) {
+      return exists(/databases/$(database)/documents/repositories/$(repoId));
+    }
+
+    function getRepoData(repoId) {
+      return get(/databases/$(database)/documents/repositories/$(repoId)).data;
+    }
+
+    function isRepoOwner(repoId) {
+      return isSignedIn() && repoExists(repoId) && getRepoData(repoId).ownerUid == request.auth.uid;
+    }
+
+    function isRepoCollaborator(repoId) {
+      return isSignedIn() && exists(/databases/$(database)/documents/repositories/$(repoId)/collaborators/$(request.auth.uid));
+    }
+
+    function hasRepoWriteAccess(repoId) {
+      return isRepoOwner(repoId) || (
+        isRepoCollaborator(repoId) &&
+        get(/databases/$(database)/documents/repositories/$(repoId)/collaborators/$(request.auth.uid)).data.role in ['write', 'admin']
+      );
+    }
+
+    function canReadRepo(repoId) {
+      return isSignedIn() && repoExists(repoId) && (
+        getRepoData(repoId).visibility == 'public' ||
+        getRepoData(repoId).ownerUid == request.auth.uid ||
+        request.auth.uid in getRepoData(repoId).allowedUids ||
+        isRepoCollaborator(repoId) ||
+        isAdmin()
+      );
+    }
+
+    function isValidUserPublic(data) {
+      return data.keys().hasAll(['uid', 'username', 'displayName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'username', 'displayName', 'avatarUrl', 'bannerUrl', 'bio', 'location', 'website', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && isValidUsername(data.username)
+        && isBoundedString(data.displayName, 1, 60)
+        && (!('avatarUrl' in data) || isBoundedString(data.avatarUrl, 0, 2000))
+        && (!('bannerUrl' in data) || isBoundedString(data.bannerUrl, 0, 2000))
+        && (!('bio' in data) || isBoundedString(data.bio, 0, 300))
+        && (!('location' in data) || isBoundedString(data.location, 0, 80))
+        && (!('website' in data) || isBoundedString(data.website, 0, 200))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivate(data) {
+      return data.keys().hasAll(['uid', 'theme', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'theme', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && (!('email' in data) || isBoundedString(data.email, 0, 200))
+        && data.theme in ['light', 'dark']
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRepository(data) {
+      return data.keys().hasAll(['repoKey', 'ownerUid', 'ownerUsername', 'name', 'visibility', 'defaultBranch', 'allowedUids', 'starsCount', 'forksCount', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['repoKey', 'ownerUid', 'ownerUsername', 'ownerAvatar', 'name', 'description', 'visibility', 'defaultBranch', 'language', 'topics', 'allowedUids', 'starsCount', 'forksCount', 'createdAt', 'updatedAt'])
+        && isValidId(data.repoKey)
+        && isValidId(data.ownerUid)
+        && isValidUsername(data.ownerUsername)
+        && (!('ownerAvatar' in data) || isBoundedString(data.ownerAvatar, 0, 2000))
+        && isBoundedString(data.name, 1, 64)
+        && (!('description' in data) || isBoundedString(data.description, 0, 300))
+        && data.visibility in ['public', 'private']
+        && isBoundedString(data.defaultBranch, 1, 64)
+        && (!('language' in data) || isBoundedString(data.language, 0, 40))
+        && (!('topics' in data) || isValidStringArray(data.topics, 8))
+        && isValidStringArray(data.allowedUids, 50)
+        && data.ownerUid in data.allowedUids
+        && data.starsCount is int && data.starsCount >= 0
+        && data.forksCount is int && data.forksCount >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCollaborator(data) {
+      return data.keys().hasAll(['uid', 'username', 'role', 'repoOwnerUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'username', 'displayName', 'avatarUrl', 'role', 'repoOwnerUid', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && isValidUsername(data.username)
+        && (!('displayName' in data) || isBoundedString(data.displayName, 1, 60))
+        && (!('avatarUrl' in data) || isBoundedString(data.avatarUrl, 0, 2000))
+        && data.role in ['read', 'write', 'admin']
+        && isValidId(data.repoOwnerUid)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRepoFile(data) {
+      return data.keys().hasAll(['path', 'branchName', 'content', 'language', 'repoVisibility', 'repoOwnerUid', 'allowedUids', 'updatedByUid', 'updatedByUsername', 'updatedAt'])
+        && data.keys().hasOnly(['path', 'branchName', 'content', 'language', 'repoVisibility', 'repoOwnerUid', 'allowedUids', 'updatedByUid', 'updatedByUsername', 'updatedAt'])
+        && isBoundedString(data.path, 1, 240)
+        && isBoundedString(data.branchName, 1, 64)
+        && isBoundedString(data.content, 0, 400000)
+        && isBoundedString(data.language, 1, 40)
+        && data.repoVisibility in ['public', 'private']
+        && isValidId(data.repoOwnerUid)
+        && isValidStringArray(data.allowedUids, 50)
+        && isValidId(data.updatedByUid)
+        && data.updatedByUid == request.auth.uid
+        && isValidUsername(data.updatedByUsername)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCommit(data) {
+      return data.keys().hasAll(['branchName', 'hash', 'message', 'authorUid', 'authorUsername', 'repoVisibility', 'repoOwnerUid', 'allowedUids', 'createdAt'])
+        && data.keys().hasOnly(['branchName', 'hash', 'message', 'authorUid', 'authorUsername', 'diffSummary', 'repoVisibility', 'repoOwnerUid', 'allowedUids', 'createdAt'])
+        && isBoundedString(data.branchName, 1, 64)
+        && isBoundedString(data.hash, 4, 40)
+        && isBoundedString(data.message, 1, 240)
+        && isValidId(data.authorUid)
+        && data.authorUid == request.auth.uid
+        && isValidUsername(data.authorUsername)
+        && (!('diffSummary' in data) || isBoundedString(data.diffSummary, 0, 200))
+        && data.repoVisibility in ['public', 'private']
+        && isValidId(data.repoOwnerUid)
+        && isValidStringArray(data.allowedUids, 50)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidChatMessage(data) {
+      return data.keys().hasAll(['repoId', 'branchName', 'senderUid', 'senderUsername', 'senderDisplayName', 'text', 'repoVisibility', 'repoOwnerUid', 'allowedUids', 'createdAt'])
+        && data.keys().hasOnly(['repoId', 'branchName', 'senderUid', 'senderUsername', 'senderDisplayName', 'senderAvatar', 'text', 'repoVisibility', 'repoOwnerUid', 'allowedUids', 'createdAt'])
+        && isValidId(data.repoId)
+        && isBoundedString(data.branchName, 1, 64)
+        && isValidId(data.senderUid)
+        && data.senderUid == request.auth.uid
+        && isValidUsername(data.senderUsername)
+        && isBoundedString(data.senderDisplayName, 1, 60)
+        && (!('senderAvatar' in data) || isBoundedString(data.senderAvatar, 0, 2000))
+        && isBoundedString(data.text, 1, 2000)
+        && data.repoVisibility in ['public', 'private']
+        && isValidId(data.repoOwnerUid)
+        && isValidStringArray(data.allowedUids, 50)
+        && data.createdAt is timestamp;
+    }
+
+    // Public developer profiles (no PII)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isSignedIn();
+      allow list: if isSignedIn() && isValidId(resource.data.uid);
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isVerifiedUser()
+        && isValidUserPublic(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isVerifiedUser()
+        && (isOwner(userId) || isAdmin())
+        && isValidUserPublic(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['username', 'displayName', 'avatarUrl', 'bannerUrl', 'bio', 'location', 'website', 'updatedAt']);
+      allow delete: if isValidId(userId) && isVerifiedUser() && (isOwner(userId) || isAdmin());
+
+      // Owner-only private PII & preferences
+      match /private/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin()) && resource.data.uid == userId;
+        allow create: if isValidId(userId)
+          && isValidId(docId)
+          && isOwner(userId)
+          && isVerifiedUser()
+          && isValidUserPrivate(incoming())
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId)
+          && isValidId(docId)
+          && isVerifiedUser()
+          && (isOwner(userId) || isAdmin())
+          && isValidUserPrivate(incoming())
+          && incoming().uid == existing().uid
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'theme', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(docId) && isVerifiedUser() && (isOwner(userId) || isAdmin());
+      }
+    }
+
+    // Repositories & subcollections
+    match /repositories/{repoId} {
+      allow get: if isValidId(repoId) && canReadRepo(repoId);
+      allow list: if isSignedIn() && (
+        existing().visibility == 'public' ||
+        existing().ownerUid == request.auth.uid ||
+        request.auth.uid in existing().allowedUids ||
+        isAdmin()
+      );
+      allow create: if isValidId(repoId)
+        && isVerifiedUser()
+        && isValidRepository(incoming())
+        && incoming().repoKey == repoId
+        && incoming().ownerUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(repoId)
+        && isVerifiedUser()
+        && isValidRepository(incoming())
+        && incoming().repoKey == existing().repoKey
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (existing().ownerUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['ownerAvatar', 'name', 'description', 'visibility', 'defaultBranch', 'language', 'topics', 'allowedUids', 'starsCount', 'forksCount', 'updatedAt'])) ||
+          (hasRepoWriteAccess(repoId) && incoming().diff(existing()).affectedKeys().hasOnly(['language', 'updatedAt'])) ||
+          (canReadRepo(repoId) && incoming().diff(existing()).affectedKeys().hasOnly(['starsCount', 'forksCount', 'updatedAt']))
+        );
+      allow delete: if isValidId(repoId) && isVerifiedUser() && (existing().ownerUid == request.auth.uid || isAdmin());
+
+      match /collaborators/{collabUid} {
+        allow get: if isValidId(repoId) && isValidId(collabUid) && canReadRepo(repoId);
+        allow list: if isValidId(repoId) && isSignedIn() && (
+          existing().repoOwnerUid == request.auth.uid ||
+          existing().uid == request.auth.uid ||
+          isAdmin()
+        );
+        allow create: if isValidId(repoId)
+          && isValidId(collabUid)
+          && isVerifiedUser()
+          && isRepoOwner(repoId)
+          && isValidCollaborator(incoming())
+          && incoming().uid == collabUid
+          && incoming().repoOwnerUid == getRepoData(repoId).ownerUid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(repoId)
+          && isValidId(collabUid)
+          && isVerifiedUser()
+          && (isRepoOwner(repoId) || isAdmin())
+          && isValidCollaborator(incoming())
+          && incoming().uid == existing().uid
+          && incoming().repoOwnerUid == existing().repoOwnerUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'displayName', 'avatarUrl', 'updatedAt']);
+        allow delete: if isValidId(repoId) && isValidId(collabUid) && isVerifiedUser() && (isRepoOwner(repoId) || isAdmin());
+      }
+
+      match /files/{fileId} {
+        allow get: if isValidId(repoId) && isValidId(fileId) && canReadRepo(repoId);
+        allow list: if isValidId(repoId) && isSignedIn() && (
+          existing().repoVisibility == 'public' ||
+          existing().repoOwnerUid == request.auth.uid ||
+          request.auth.uid in existing().allowedUids ||
+          isAdmin()
+        );
+        allow create: if isValidId(repoId)
+          && isValidId(fileId)
+          && isVerifiedUser()
+          && hasRepoWriteAccess(repoId)
+          && isValidRepoFile(incoming())
+          && incoming().repoOwnerUid == getRepoData(repoId).ownerUid
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(repoId)
+          && isValidId(fileId)
+          && isVerifiedUser()
+          && (hasRepoWriteAccess(repoId) || isAdmin())
+          && isValidRepoFile(incoming())
+          && incoming().repoOwnerUid == existing().repoOwnerUid
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['path', 'branchName', 'content', 'language', 'repoVisibility', 'allowedUids', 'updatedByUid', 'updatedByUsername', 'updatedAt']);
+        allow delete: if isValidId(repoId) && isValidId(fileId) && isVerifiedUser() && (hasRepoWriteAccess(repoId) || isAdmin());
+      }
+
+      match /commits/{commitId} {
+        allow get: if isValidId(repoId) && isValidId(commitId) && canReadRepo(repoId);
+        allow list: if isValidId(repoId) && isSignedIn() && (
+          existing().repoVisibility == 'public' ||
+          existing().repoOwnerUid == request.auth.uid ||
+          request.auth.uid in existing().allowedUids ||
+          isAdmin()
+        );
+        allow create: if isValidId(repoId)
+          && isValidId(commitId)
+          && isVerifiedUser()
+          && hasRepoWriteAccess(repoId)
+          && isValidCommit(incoming())
+          && incoming().repoOwnerUid == getRepoData(repoId).ownerUid
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(repoId) && isValidId(commitId) && isVerifiedUser() && (isRepoOwner(repoId) || isAdmin());
+      }
+
+      match /messages/{messageId} {
+        allow get: if isValidId(repoId) && isValidId(messageId) && canReadRepo(repoId);
+        allow list: if isValidId(repoId) && isSignedIn() && (
+          existing().repoVisibility == 'public' ||
+          existing().repoOwnerUid == request.auth.uid ||
+          request.auth.uid in existing().allowedUids ||
+          isAdmin()
+        );
+        allow create: if isValidId(repoId)
+          && isValidId(messageId)
+          && isVerifiedUser()
+          && canReadRepo(repoId)
+          && isValidChatMessage(incoming())
+          && incoming().repoId == repoId
+          && incoming().repoOwnerUid == getRepoData(repoId).ownerUid
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(repoId)
+          && isValidId(messageId)
+          && isVerifiedUser()
+          && (existing().senderUid == request.auth.uid || isRepoOwner(repoId) || isAdmin());
+      }
+    }
+  }
+}
